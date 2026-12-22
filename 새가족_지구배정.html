@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>지구·담당교역자 조회</title>
+<style>
+:root{--p:#4f46e5;--pl:#eef2ff;--tx:#1e293b;--mut:#64748b;--bd:#e2e8f0;--ok:#047857;--okb:#d1fae5;--warn:#92400e;--warnb:#fef3c7;--bad:#b91c1c;--badb:#fee2e2}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Pretendard','Noto Sans KR',-apple-system,sans-serif;background:#f1f5f9;color:var(--tx);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.5}
+.wrap{max-width:820px;margin:0 auto;background:#fff;border:1px solid var(--bd);border-radius:18px;padding:clamp(18px,4vw,32px);box-shadow:0 8px 30px rgba(0,0,0,.06)}
+h1{font-size:clamp(20px,4.5vw,26px);margin:0 0 4px;letter-spacing:-.5px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 18px}
+.tabs{display:flex;gap:6px;background:#f1f5f9;padding:4px;border-radius:12px;margin-bottom:18px}
+.tab{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:9px;font:inherit;font-weight:700;color:var(--mut);cursor:pointer}
+.tab.on{background:#fff;color:var(--p);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel{display:none}.panel.on{display:block}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:4px;color:#334155}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx)}
+input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:var(--p)}
+textarea{resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--p);color:#fff;display:inline-block}
+.btn.ghost{background:#f1f5f9;color:var(--tx)}
+.btn.sm{padding:7px 11px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:12px;color:var(--mut);margin-top:6px}
+.msg{font-size:13px;margin-top:8px}
+.msg:empty{display:none}
+.msg a{color:var(--p)}
+.result{margin-top:18px;border:1px solid #c7d2fe;background:#fafbff;border-radius:14px;padding:18px;display:none}
+.result.show{display:block}
+.res-head{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.res-ico{width:44px;height:44px;border-radius:12px;background:var(--pl);display:grid;place-items:center;font-size:21px;flex-shrink:0}
+.res-dist{font-size:clamp(20px,4.5vw,26px);font-weight:800;line-height:1.3}
+.res-pastor{color:var(--p);font-weight:700;font-size:16px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--pl);color:var(--p);margin:2px 4px 2px 0}
+.chip.ok{background:var(--okb);color:var(--ok)}
+.chip.warn{background:var(--warnb);color:var(--warn)}
+.chip.bad{background:var(--badb);color:var(--bad)}
+.note{font-size:13px;color:#475569;background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-top:10px;line-height:1.7}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.tools input{flex:1;min-width:160px}
+.dcard{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.dcard h3{margin:0;font-size:16px}
+.dcard .p{color:var(--p);font-weight:700;font-size:14px}
+.dcard .d{color:var(--mut);font-size:13px;margin-top:4px;word-break:keep-all}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+.empty{text-align:center;color:var(--mut);padding:28px}
+.foot{margin-top:18px;font-size:12px;color:var(--mut);text-align:center;line-height:1.6}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;font-size:14px;max-width:90vw;text-align:center;z-index:99}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏠 지구·담당교역자 조회</h1>
+  <p class="sub">주소 또는 아파트 이름을 입력하면 소속 지구와 담당 교역자를 알려드립니다.</p>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="lookup">주소 조회</button>
+    <button class="tab" data-tab="map">지구 배정표</button>
+  </div>
+
+  <!-- 주소 조회 -->
+  <section class="panel on" id="p-lookup">
+    <label>주소 또는 아파트명</label>
+    <div class="row">
+      <input id="q" placeholder="예: 성남시 분당구 동천동 123 / 삼성쉐르빌" autocomplete="off" style="flex:1">
+      <button class="btn" id="btn-go" type="button">조회</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn ghost sm" id="btn-addr" type="button">📍 주소 검색으로 찾기</button>
+    </div>
+    <div class="msg" id="addr-msg"></div>
+    <div id="postcode-wrap" style="display:none;margin-top:10px;border:1px solid var(--bd);border-radius:12px;overflow:hidden">
+      <div class="row" style="justify-content:space-between;padding:8px 10px;background:#f8fafc">
+        <b style="font-size:14px">검색 결과에서 주소를 클릭하세요</b>
+        <button class="btn ghost sm" id="btn-pc-close" type="button">닫기</button>
+      </div>
+      <div id="postcode-box" style="height:460px"></div>
+      <div style="padding:8px 10px;font-size:13px;background:#f8fafc;border-top:1px solid var(--bd)">
+        클릭해도 반응이 없으면 검색 결과의 주소를 <b>복사해서 위 입력창에 붙여넣고 조회</b>하세요.
+        (<a href="https://www.juso.go.kr" target="_blank" rel="noopener">도로명주소 안내시스템</a>에서도 검색할 수 있습니다.)
+      </div>
+    </div>
+    <div class="hint">지번 주소(동 이름 포함)나 아파트 이름을 입력하세요. 도로명 주소만으로는 동을 알 수 없으니, 괄호 안에 동 이름이 있는 주소를 붙여넣거나 "주소 검색으로 찾기"를 이용하세요.<br>같은 이름의 아파트가 여러 지구에 있으면 동 이름을 함께 입력하세요. 예: 상현동 삼성쉐르빌</div>
+
+    <div class="full" id="imae-wrap" style="display:none;margin-top:14px">
+      <label>이매촌 목장 유형</label>
+      <select id="imae">
+        <option value="">선택하세요</option>
+        <option value="자매">자매 목장</option>
+        <option value="형제">형제 목장</option>
+        <option value="부부">부부 목장</option>
+        <option value="직장자매">직장자매 목장</option>
+      </select>
+    </div>
+
+    <div class="result" id="result">
+      <div class="res-head"><div class="res-ico" id="r-ico">📍</div>
+        <div><div class="res-dist" id="r-dist"></div><div class="res-pastor" id="r-pastor"></div></div>
+      </div>
+      <div id="r-chips"></div>
+      <div class="note" id="r-note"></div>
+    </div>
+  </section>
+
+  <!-- 지구 배정표 -->
+  <section class="panel" id="p-map">
+    <div class="tools">
+      <input id="mq" placeholder="지구·목사·아파트 이름으로 검색">
+      <button class="btn ghost sm" id="btn-set-save" type="button">설정 백업(JSON) 저장</button>
+      <button class="btn ghost sm" id="btn-set-load" type="button">설정 불러오기</button>
+      <button class="btn ghost sm" id="btn-set-reset" type="button">기본값으로 되돌리기</button>
+      <input type="file" id="f-settings" accept=".json,application/json" hidden>
+      <span class="chip warn" id="mdirty" style="display:none">저장되지 않은 수정 있음</span>
+    </div>
+    <div class="hint" style="margin:-4px 0 12px">담당 교역자, 연락처, 아파트 목록을 ✏️ 수정으로 바꿀 수 있습니다. 수정 내용은 페이지를 닫으면 사라지니 설정 백업을 저장해 두세요.</div>
+    <div id="maplist"></div>
+  </section>
+
+  <div class="foot">웹 서버로 여는 방법: 파일이 있는 폴더에서 터미널을 열고 <b>python -m http.server 8000</b> 실행 후 브라우저에서 <b>http://localhost:8000/새가족_지구배정.html</b> 접속<br>배정 기준은 2026 지구 편성표를 따릅니다. 편성이 바뀌면 배정표에서 수정하거나 설정 파일을 불러오세요.<br>입력한 주소는 이 기기 안에서만 처리되며 외부로 전송되지 않습니다.</div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ==================== 1. 편성 데이터 (2026 지구 편성표) ====================
+ * dong : 법정동 이름 (지번 주소의 동 이름과 앞부분 일치로 비교)
+ * bld  : 아파트·마을 이름 (건물명과 비교, 2글자 이하는 정확히 일치할 때만 인정)
+ *        "이름@법정동" 형식은 해당 법정동 주소일 때만 인정 (같은 이름이 여러 동에 있을 때 사용)
+ */
+const DISTRICTS = [
+  {id:"분당1지구", pastor:"조준호", phone:"710-9321", desc:"서울, 위례신도시, 하남, 남양주, 인천, 송도, 경기북부", dong:["서울","위례","하남","남양주","인천","송도"], bld:["위례신도시"]},
+  {id:"분당2지구", pastor:"김주호", phone:"710-9322", desc:"성남(수정·중원), 시범단지(서현), 아름, 이매촌(형제·직장자매·부부), 야탑", dong:["수정구","중원구","서현동","야탑동"], bld:["시범단지","아름마을"]},
+  {id:"분당3지구", pastor:"채정일", phone:"710-9323", desc:"이매촌(자매), 판교, 대장동, 안양, 산본, 안산, 과천", dong:["판교동","대장동","안양시","산본동","안산시","과천시"], bld:["판교"]},
+  {id:"분당4지구", pastor:"최지훈", phone:"710-9324", desc:"효자촌, 푸른, 광주, 이천, 여주", dong:["광주시","이천시","여주시"], bld:["효자촌","푸른마을"]},
+  {id:"분당5지구", pastor:"홍수민", phone:"710-9325", desc:"샛별, 느티, 상록, 한솔, 파크타운", dong:[], bld:["샛별마을","느티마을","상록마을","한솔마을","파크타운"]},
+  {id:"분당6지구", pastor:"조명연", phone:"710-9326", desc:"수내1동, 양지마을, 로얄팰리스, 느티마을경남, 선경빌라, 분당파크뷰, 분당현대아이파크, 두산위브파빌리온, 동양파라곤, 위브제니스, 정자동 푸르지오시티, 백궁동 동양파라곤오피스텔, 타임브릿지오피스텔, 정자역 엠코헤리츠, 더샵스타파크, 삼성아데나루체, 아데나팰리스, 미켈란쉐르빌", dong:["정자동"], bld:["양지마을","금호","청구","한양","로얄팰리스","느티마을경남","선경빌라","분당파크뷰","분당현대아이파크","두산위브파빌리온","동양파라곤","위브제니스","푸르지오시티","타임브릿지","엠코헤리츠","더샵스타파크","삼성아데나루체","아데나팰리스","미켈란쉐르빌"]},
+  {id:"분당7지구", pastor:"김승현", phone:"710-9327", desc:"금곡(트리폴리스, 분당하우스토리, 삼라마이다스, 두산위브, 천사의도시, 더헤리티지), 청솔마을 1~4단지(계룡, 화인유천, 한라, 임광보성), 궁내동", dong:["금곡동","궁내동"], bld:["트리폴리스","분당하우스토리","삼라마이다스","두산위브","천사의도시","더헤리티지","계룡","화인유천","한라","임광보성"]},
+  {id:"분당8지구", pastor:"고성현", phone:"710-9328", desc:"청솔마을 5~10단지(공무원, 주공, 성원, 대원, 동아), 미금(현대아리온), 더샵분당파크리버", dong:[], bld:["공무원","주공","성원","대원","동아","현대아리온","미금","더샵분당파크리버"]},
+  {id:"분당9지구", pastor:"김진성", phone:"710-9329", desc:"까치, 정든, 엠코헤리츠", dong:[], bld:["까치마을","정든마을","엠코헤리츠"]},
+  {id:"분당10지구", pastor:"최성욱", phone:"710-9330", desc:"무지개, 하얀", dong:["구미동"], bld:["무지개마을","하얀마을"]},
+  {id:"분당11지구", pastor:"정기성", phone:"710-9421", desc:"동천동, 인현마을, 고기동", dong:["동천동","고기동"], bld:["인현마을"]},
+  {id:"분당12지구", pastor:"장성진", phone:"710-9422", desc:"내대지, 대지, 도담, 새터, 성현, 서모현(오산리, 능원리, 동림리)", dong:["오산리","능원리","동림리"], bld:["내대지","대지마을","도담마을","새터마을","성현마을","서모현"]},
+  {id:"분당13지구", pastor:"김현철", phone:"710-9433", desc:"꽃메, 죽현, 솔레시티, 연원, 보정동", dong:["보정동","죽전동"], bld:["꽃메마을","죽현마을","솔레시티","연원마을"]},
+  {id:"분당14지구", pastor:"도경욱", phone:"710-9424", desc:"마북, 구성, 구갈, 신갈, 상갈, 하갈, 민속촌, 언남, 보라, 지곡, 공세, 고매동", dong:["마북동","구성동","구갈동","신갈동","상갈동","하갈동","언남동","보라동","지곡동","공세동","고매동"], bld:["민속촌"]},
+  {id:"분당15지구", pastor:"황민구", phone:"710-9425", desc:"물푸레, 동백, 상하동, 용인 처인구, 동모현(갈담리, 왕산리, 일산리, 초부리, 신원리, 매산리)", dong:["동백동","상하동","처인구","동모현","갈담리","왕산리","일산리","초부리","신원리","매산리"], bld:["물푸레마을","진흥더루벤스","수원동마을","강남마을","한라비발디","인정프린스","쌍용"]},
+  {id:"수지1지구", pastor:"김영래", phone:"270-8121", desc:"동부, 삼성1·2·4차, 동아, 한국, 현대, 한성, 보원, 건영캐스빌, 수지광교산아이파크, 삼성쉐르빌, 동보, 동문, 우성그린빌, 초입마을, 수지푸르지오월드마크, 래미안수지이스트파크, 풍덕천1동 주택가", dong:[], bld:["동부","삼성1차","삼성2차","삼성4차","동아","한국","현대","한성","보원","건영캐스빌","수지광교산아이파크","삼성쉐르빌@풍덕천동","동보","동문","우성그린빌","초입마을","수지푸르지오월드마크","래미안수지이스트파크"]},
+  {id:"수지2지구", pastor:"정병철", phone:"270-8122", desc:"현대프라임, 극동임광, 성지, 상록6·7단지, 주공1·9단지, 우성, 아이파크효성화운트빌, 신봉우남퍼스트빌, 신봉자이3차, 성지프라임, 진흥", dong:[], bld:["현대프라임","극동임광","성지","상록6단지","상록7단지","주공1단지","주공9단지","우성","아이파크효성화운트빌","신봉우남퍼스트빌","우남퍼스트빌","신봉자이3차","성지프라임","진흥"]},
+  {id:"수지3지구", pastor:"박기선", phone:"270-8123", desc:"진산마을(수지삼성래미안5·6·7차, 푸르지오, 성원상떼빌), 수지구청역힐스테이트, 샤르망오피스텔, 죽전역살레파인비스타, 솔뫼마을, 대동, 성호샤인힐즈, 보정대림e편한세상1·2차", dong:[], bld:["진산마을","삼성래미안","푸르지오","성원상떼빌","수지구청역힐스테이트","샤르망","살레파인비스타","솔뫼마을","대동","성호샤인힐즈","보정대림e편한세상"]},
+  {id:"수지4지구", pastor:"조요한", phone:"270-8124", desc:"LG신봉자이1차, 벽산, 한일, 한화", dong:[], bld:["신봉자이1차","벽산","한일","한화"]},
+  {id:"수지5지구", pastor:"이상현", phone:"270-8125", desc:"LG신봉자이2차, 수지LG빌리지5차, 광교산자이, 수지신봉동도센트리움, 동일하이빌2·3·4단지, 동부센트레빌1·5·6단지, 광교산파크하임테라스, 삼성쉐르빌1·2차, 광교산한양수자인더킨포크, 수지스카이뷰푸르지오, 힐스테이트광교산", dong:[], bld:["신봉자이2차","수지lg빌리지5차","광교산자이","수지신봉동도센트리움","동일하이빌","동부센트레빌","광교산파크하임테라스","삼성쉐르빌@신봉동","광교산한양수자인더킨포크","수지스카이뷰푸르지오","힐스테이트광교산"]},
+  {id:"수지6지구", pastor:"김재형", phone:"270-8126", desc:"(풍덕천동) 신정마을, 현대성우8단지, 수지에듀파크, 이스턴펠리스, 태영데시앙, e편한세상수지 / (성복동) 푸른마을 대우푸르지오, 성동마을(수지LG빌리지1·2차, 강남빌리지) / (상현동) 삼성쉐르빌, 수지풍산, 금호벽산블루밍, 대진, 삼성빌리지, 서원마을(현대홈타운2차, 아이파크3단지), 성복역롯데캐슬골드타운A", dong:[], bld:["신정마을","현대성우8단지","수지에듀파크","이스턴펠리스","태영데시앙","e편한세상수지","푸른마을대우푸르지오","성동마을","강남빌리지","삼성쉐르빌@상현동","수지풍산","금호벽산블루밍","대진","삼성빌리지","서원마을","성복역롯데캐슬골드타운"]},
+  {id:"수지7지구", pastor:"임종득", phone:"270-8127", desc:"수지LG빌리지3·6차, 수지자이1·2차, 용인성복힐스테이트1~3차, 성복자이1·2차, 성복경남아너스빌1·2차, 성복벽산첼시빌, 성복서희스타힐스애비뉴, 성복효성해링턴코트, 성복아이비힐, 성복포스힐, 롯데캐슬파크나인, 롯데캐슬클라시엘", dong:[], bld:["수지자이","성복힐스테이트","성복자이","성복경남아너스빌","성복벽산첼시빌","성복서희스타힐스","성복효성해링턴코트","성복아이비힐","성복포스힐","롯데캐슬파크나인","롯데캐슬클라시엘"]},
+  {id:"수지8지구", pastor:"라주형", phone:"270-8128", desc:"(상현1동) 광교레이크포레, 광교쌍용포레듀엔, 금호베스트빌2~4단지, 동일스위트, 수지금호베스트빌디에듀, 수지센트럴아이파크, 현대성우1~5차 / (상현2동) 더샵수지포레, 더에스상현, 만현마을롯데캐슬, 만현마을성원상떼빌3단지, 만현마을아이파크2·5단지, 만현마을쌍용1·3차예가, 상현그린힐, 상현그린힐2차, 상현두산위브, 상현LG자이, 성복역리버파크, 성복역아이파크, 수지동도센트리움, 용인수지휴엔하임, 현대파인빌리지", dong:["상현1동","상현2동"], bld:["광교레이크포레","광교쌍용포레듀엔","금호베스트빌","동일스위트","수지금호베스트빌디에듀","수지센트럴아이파크","현대성우","더샵수지포레","더에스상현","만현마을롯데캐슬","만현마을성원상떼빌","만현마을아이파크","만현마을쌍용","상현그린힐","상현두산위브","상현LG자이","성복역리버파크","성복역아이파크","수지동도센트리움","용인수지휴엔하임","현대파인빌리지"]},
+  {id:"수지9지구", pastor:"남태욱", phone:"270-8129", desc:"(상현동) 수지현대아이파크2차, 웅진스타클래스1·2단지, 광교상떼빌파크뷰, 상현현대성우2차, 상록자이, 광교푸르지오시티1차, 경남아너스빌, 휴먼시아45단지 / (원천동) 광교에일린의뜰, 광교호반베르디움, 광교더샵, 광교아이파크 / (이의동) 광교웰빙타운, 광교테크노밸리, 광교센트럴뷰, 광교애듀타운, 광교참누리포레스트, 광교시티아이 / (하동) 광교법조타운, 휴먼시아32·40·41단지, 센트럴파크62단지, 호수마을", dong:["이의동","하동"], bld:["수지현대아이파크","웅진스타클래스","광교상떼빌파크뷰","상현현대성우","상록자이","광교푸르지오시티","경남아너스빌","휴먼시아","광교에일린의뜰","광교호반베르디움","광교더샵","광교아이파크","광교웰빙타운","광교테크노밸리","광교센트럴뷰","광교애듀타운","광교참누리포레스트","광교시티아이","광교법조타운","센트럴파크","호수마을"]},
+  {id:"수지10지구", pastor:"심주원", phone:"270-8130", desc:"수원, 오산, 동탄, 용인 영덕동(흥덕), 광교호반마을20~22단지, 경기 남부", dong:["수원시","오산시","동탄","흥덕","영덕동"], bld:["광교호반마을"]}
+];
+
+// 이매촌: 이매동은 목장 유형에 따라 지구가 다름
+const IMAE_DONG = ["이매동"];
+const IMAE_MAP = {"자매":"분당3지구", "형제":"분당2지구", "부부":"분당2지구", "직장자매":"분당2지구"};
+
+// 기본값 스냅샷 (되돌리기, 수정 여부 표시에 사용)
+const ORIGINAL = Object.fromEntries(DISTRICTS.map(d => [d.id, {pastor:d.pastor, phone:d.phone, bld:[...(d.bld||[])]}]));
+
+/* ==================== 2. 유틸 ==================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const byId = id => DISTRICTS.find(d => d.id === id);
+const norm = s => (s||'').replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/아파트/g,'').replace(/\s+/g,'').toLowerCase();
+const tokensOf = (jb, bname) => ((jb||'') + ' ' + (bname||'')).split(/\s+/).filter(Boolean);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'),2000); }
+function download(name, content, type){
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ==================== 3. 매칭 엔진 ==================== */
+// 우선순위: 특별규칙(청솔·신봉자이·LG빌리지) > 이매촌 > 법정동(지번) > 건물명
+function findDistrict(a){
+  const jb = a.jibun || '';
+  const realTokens = tokensOf(jb, a.bname);
+  const hasReal = realTokens.some(t => /(동|리|가)$/.test(t));
+  const hint = (!hasReal && a.roadDong) ? a.roadDong : null;   // 도로명 추정 동
+  const tokens = hint ? [...realTokens, hint] : realTokens;
+  const all = norm((a.building||'') + ' ' + jb);   // 특별규칙 검사용
+  const bld = norm(a.building || '');              // 건물명 검사용
+  const pick = (id, via, reason) => ({status:'ok', via, dist:byId(id), reason});
+  let m;
+
+  if((m = all.match(/청솔마을(\d+)/))){
+    const n = +m[1];
+    return pick(n <= 4 ? '분당7지구' : '분당8지구', '특별규칙', `청솔마을 ${n}단지`);
+  }
+  if((m = all.match(/신봉(?:lg|엘지)?자이(\d)차?/))){
+    const id = {1:'수지4지구', 2:'수지5지구', 3:'수지2지구'}[m[1]];
+    if(id) return pick(id, '특별규칙', `신봉자이 ${m[1]}차`);
+  }
+  if((m = all.match(/(?:lg|엘지)빌리지(\d)차?/))){
+    const id = {1:'수지6지구', 2:'수지6지구', 3:'수지7지구', 5:'수지5지구', 6:'수지7지구'}[m[1]];
+    if(id) return pick(id, '특별규칙', `LG빌리지 ${m[1]}차`);
+  }
+
+  if(tokens.some(t => IMAE_DONG.some(k => t.startsWith(k))) || all.includes('이매촌')){
+    if(!a.imae) return {status:'need_imae', reason:'이매촌은 목장 유형에 따라 지구가 다릅니다'};
+    return {status:'ok', via:'이매촌', dist:byId(IMAE_MAP[a.imae]), reason:`이매촌 ${a.imae} 목장 기준`};
+  }
+
+  // 법정동: 가장 긴 키워드 우선
+  const dongRank = DISTRICTS.map(d => {
+    let best = null;
+    for(const kw of d.dong||[]){
+      if(tokens.some(t => t.startsWith(kw)) && (!best || kw.length > best.length)) best = kw;
+    }
+    return best ? {d, hit:best} : null;
+  }).filter(Boolean).sort((x,y) => y.hit.length - x.hit.length);
+
+  // 건물명 ("이름@법정동"은 법정동까지 맞아야 인정)
+  let bDist = null, bHit = '', bQual = null;
+  const qualMiss = [];
+  for(const d of DISTRICTS){
+    for(const kw of d.bld||[]){
+      const [name, dongReq] = kw.split('@').map(s => s.trim());
+      const k = norm(name);
+      if(!k) continue;
+      const nameHit = bld === k || (k.length >= 3 && bld.includes(k));
+      if(!nameHit) continue;
+      if(dongReq && !tokens.some(t => t.startsWith(dongReq))){
+        qualMiss.push({d, name, dongReq});
+        continue;
+      }
+      if(!bDist || k.length > norm(bHit).length){ bDist = d; bHit = name; bQual = dongReq || null; }
+    }
+  }
+
+  if(dongRank.length > 1 && dongRank[0].hit.length === dongRank[1].hit.length){
+    return {status:'ambiguous', candidates:[dongRank[0].d, dongRank[1].d],
+            reason:`법정동 "${dongRank[0].hit}"이(가) 두 지구에 걸쳐 있습니다`};
+  }
+  if(dongRank.length){
+    const top = dongRank[0];
+    const warn = (bDist && bDist !== top.d)
+      ? `건물명 "${bHit}"은(는) ${bDist.id} 소속으로 알려져 있어 지번과 다를 수 있습니다.` : '';
+    return {status:'ok', via:'지번', dist:top.d, reason:`법정동 "${top.hit}" 기준`, warn};
+  }
+  if(bDist){
+    if(bQual) return {status:'ok', via:'건물명', dist:bDist, reason:`건물명 "${bHit}" + 법정동 "${bQual}" 기준`};
+    if(hint) return {status:'ok', via:'건물명', dist:bDist,
+            reason:`건물명 "${bHit}" 기준 (도로명 "${a.roadName}" → ${a.roadDong} 추정)`};
+    return {status:'ok', via:'건물명', dist:bDist, reason:`건물명 "${bHit}" 기준`,
+            warn:'법정동 정보가 없어 아파트 이름으로 배정했습니다. 같은 이름의 아파트가 다른 지구에 있을 수 있으니 확인해 주세요.'};
+  }
+  if(qualMiss.length){
+    return {status:'need_dong',
+            options: qualMiss.map(x => `${x.d.id} · ${x.dongReq} ${x.name}`)};
+  }
+  return {status:'none', noDong: !hasReal && !hint, roadDong: hint, roadName: a.roadName};
+}
+
+/* ==================== 4. 주소 조회 화면 ==================== */
+let picked = null;      // 주소 검색으로 고른 주소 정보
+let lastInput = null;   // 마지막 조회 입력
+let lastText = '';
+
+function chipFor(via){
+  const map = {지번:['ok','지번(법정동) 기준'], 특별규칙:['ok','특별 규칙'], 이매촌:['ok','이매촌 목장 유형'], 건물명:['warn','건물명 기준']};
+  const [cls, label] = map[via] || ['', via];
+  return `<span class="chip ${cls}">${label}</span>`;
+}
+
+function showResult(r){
+  $('result').classList.add('show');
+  $('imae-wrap').style.display = r.status === 'need_imae' ? 'block' : 'none';
+  const ico = $('r-ico'), title = $('r-dist'), pastor = $('r-pastor'), chips = $('r-chips'), note = $('r-note');
+  pastor.innerHTML = ''; chips.innerHTML = ''; note.innerHTML = '';
+
+  if(r.status === 'ok'){
+    const d = r.dist;
+    ico.textContent = '📍';
+    title.textContent = d.id;
+    pastor.innerHTML = `${esc(d.pastor)} 목사 <span style="font-weight:400;color:var(--mut);font-size:14px">· 사무실 연락처 ${esc(d.phone||'')}</span>`;
+    chips.innerHTML = chipFor(r.via);
+    note.innerHTML = `<div><b>매칭 근거</b> ${esc(r.reason)}</div>`
+      + (r.warn ? `<div style="color:var(--bad);margin-top:6px">⚠ ${esc(r.warn)}</div>` : '');
+  } else if(r.status === 'need_imae'){
+    ico.textContent = '🏘️';
+    title.textContent = '목장 유형을 선택해 주세요';
+    chips.innerHTML = '<span class="chip warn">이매촌 주소</span>';
+    note.innerHTML = '이매촌은 목장 유형에 따라 지구가 다릅니다. 위에서 유형을 고르면 바로 결과가 나옵니다.';
+  } else if(r.status === 'need_dong'){
+    ico.textContent = '❓';
+    title.textContent = '법정동을 함께 입력해 주세요';
+    note.innerHTML = '같은 이름의 아파트가 여러 지구에 있습니다.<br>'
+      + r.options.map(o => esc(o)).join('<br>')
+      + '<br><span style="color:var(--mut)">예: "상현동 삼성쉐르빌"처럼 동 이름을 붙여 입력하세요.</span>';
+  } else if(r.status === 'ambiguous'){
+    ico.textContent = '❓';
+    title.textContent = '지구를 특정하지 못했습니다';
+    note.innerHTML = `${esc(r.reason)}<br>후보: ${r.candidates.map(d => `${esc(d.id)} (${esc(d.pastor)} 목사)`).join(', ')}<br><span style="color:var(--mut)">아파트 이름을 함께 입력하면 더 정확합니다.</span>`;
+  } else if(r.noDong){
+    ico.textContent = '📝';
+    title.textContent = '동 이름을 확인할 수 없습니다';
+    note.innerHTML = '도로명 주소에는 동 이름이 없어서 소속 지구를 알 수 없습니다.<br>'
+      + '· 지번 주소를 입력하세요. 예: <b>경기도 성남시 분당구 동천동 123-4</b><br>'
+      + '· 또는 도로명 주소 뒤 괄호의 동 이름을 함께 붙여넣으세요. 예: <b>경기도 성남시 분당구 동천로 123 (동천동, 인현마을)</b><br>'
+      + '· 또는 "주소 검색으로 찾기"에서 검색 결과를 선택하세요.';
+  } else {
+    ico.textContent = '⚠️';
+    title.textContent = '소속 지구를 찾지 못했습니다';
+    if(r.roadDong){
+      note.innerHTML = `도로명 "${esc(r.roadName)}"으로 <b>${esc(r.roadDong)}</b>를 추정했지만, 아파트 이름이 편성표와 일치하지 않습니다.<br>아파트 이름을 괄호 안에 넣어 입력하거나(예: 신봉1로 27 (서홍마을 우남퍼스트빌)), 지번 주소를 입력하세요.`;
+      return;
+    }
+    note.innerHTML = '주소(지번)나 아파트 이름을 다시 확인해 주세요. "주소 검색으로 찾기"로 정확한 주소를 고르면 더 정확합니다.';
+  }
+}
+
+// 입력 해석: 괄호 안의 동 이름·아파트 이름도 함께 사용 (예: 도로명 주소 뒤 "(동천동, 인현마을)")
+function parseInput(text){
+  const parens = [...text.matchAll(/\(([^)]*)\)/g)].map(m => m[1]);
+  const plain = text.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const extra = parens.join(' ').split(/[,\s]+/).filter(Boolean);
+  const merged = [plain, ...extra].join(' ').trim();
+  // 도로명에서 동 추정: "신봉1로" → "신봉동", "동천로" → "동천동"
+  let roadDong = null, roadName = null;
+  for(const t of plain.split(' ')){
+    const m = t.match(/^([가-힣]+)\d*(로|길)$/);
+    if(m){ roadDong = m[1] + '동'; roadName = t; break; }
+  }
+  return {jibun: merged, bname: '', building: merged, roadDong, roadName};
+}
+
+function lookup(){
+  const text = $('q').value.trim();
+  if(!text){
+    $('result').classList.remove('show');
+    $('imae-wrap').style.display = 'none';
+    toast('주소 또는 아파트명을 입력해 주세요');
+    $('q').focus();
+    return;
+  }
+  if(text !== lastText){ $('imae').value = ''; lastText = text; }
+  const a = (picked && text === picked.label)
+    ? {jibun: picked.jibun || picked.label, bname: picked.bname, building: picked.building}
+    : parseInput(text);
+  a.imae = $('imae').value;
+  lastInput = a;
+  showResult(findDistrict(a));
+}
+
+$('btn-go').addEventListener('click', lookup);
+$('q').addEventListener('keydown', e => { if(e.key === 'Enter') lookup(); });
+$('imae').addEventListener('change', () => {
+  if(!lastInput) return;
+  lastInput.imae = $('imae').value;
+  showResult(findDistrict(lastInput));
+});
+
+/* ---- 주소 검색 (카카오 우편번호 API) ---- */
+function loadPostcode(){
+  if(window.daum && window.daum.Postcode) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+    const timer = setTimeout(() => { s.remove(); reject(new Error('timeout')); }, 8000);
+    s.onload = () => {
+      clearTimeout(timer);
+      if(window.daum && window.daum.Postcode) resolve();
+      else reject(new Error('noobj'));
+    };
+    s.onerror = () => { clearTimeout(timer); s.remove(); reject(new Error('error')); };
+    document.head.appendChild(s);
+  });
+}
+
+const POSTCODE_REASONS = {
+  timeout: '응답 시간 초과(8초)',
+  error:   '검색 스크립트를 내려받지 못함 (인터넷 연결, 광고차단·보안 프로그램, 회사·학교망 차단 가능)',
+  noobj:   '스크립트는 받았지만 검색 기능이 준비되지 않음',
+  open:    '검색창을 여는 중 오류'
+};
+
+function showAddrError(code, detail){
+  const fileMode = location.protocol === 'file:';
+  $('addr-msg').innerHTML =
+    `<div style="color:var(--bad);font-weight:700">⚠ 주소 검색을 열지 못했습니다</div>
+     <div style="margin-top:4px">원인: ${esc(POSTCODE_REASONS[code] || '알 수 없음')}${detail ? ` (${esc(detail)})` : ''}</div>
+     <div style="margin-top:4px">확인할 것: 인터넷 연결, 광고차단·백신의 웹 차단 기능, 접속 방식(${fileMode ? '파일 직접 열기' : '웹 주소'})</div>
+     ${fileMode ? '<div style="margin-top:4px">파일을 바로 열면 일부 브라우저에서 제한될 수 있습니다. Chrome·Edge에서 다시 열어 보세요.</div>' : ''}
+     <div style="margin-top:6px">당장 쓰려면 <a href="https://www.juso.go.kr" target="_blank" rel="noopener">도로명주소 안내시스템</a>에서 주소를 복사해 위 입력창에 붙여넣고 조회하세요.</div>`;
+}
+
+$('btn-addr').addEventListener('click', async () => {
+  if(location.protocol === 'file:'){
+    $('addr-msg').innerHTML = '⚠ 파일을 직접 열면 검색 결과 선택이 작동하지 않을 수 있습니다. 아래 "웹 서버로 여는 방법"을 쓰거나, 검색 결과의 주소를 복사해 입력창에 붙여넣으세요.';
+  } else {
+    $('addr-msg').textContent = '주소 검색을 준비하는 중입니다…';
+  }
+  try{
+    await loadPostcode();
+  } catch(err){
+    showAddrError(err.message);
+    return;
+  }
+  try{
+    const box = $('postcode-box');
+    box.innerHTML = '';
+    $('postcode-wrap').style.display = 'block';
+    new daum.Postcode({
+      oncomplete(d){
+        const label = d.roadAddress || d.jibunAddress || '';
+        picked = {
+          label,
+          jibun: d.jibunAddress || d.autoJibunAddress || '',
+          bname: d.bname || '',
+          building: d.buildingName || ''
+        };
+        $('q').value = label;
+        lastText = '';
+        $('postcode-wrap').style.display = 'none';
+        box.innerHTML = '';
+        lookup();
+        toast('주소를 입력창에 넣고 조회했습니다');
+      },
+      width: '100%',
+      height: '100%',
+      maxSuggestItems: 5
+    }).embed(box);
+  } catch(err){
+    $('postcode-wrap').style.display = 'none';
+    showAddrError('open', err.message);
+  }
+});
+
+$('btn-pc-close').addEventListener('click', () => {
+  $('postcode-wrap').style.display = 'none';
+  $('postcode-box').innerHTML = '';
+});
+
+/* ==================== 5. 지구 배정표 (편집) ==================== */
+let dirty = false;      // 기본값에서 바뀐 설정이 있는지
+let editingId = null;   // 현재 수정 중인 지구
+
+const isChanged = d => {
+  const o = ORIGINAL[d.id];
+  return !!o && (o.pastor !== d.pastor || o.phone !== d.phone || o.bld.join('|') !== (d.bld||[]).join('|'));
+};
+
+function cardHTML(d){
+  const apts = d.bld || [];
+  return `<div class="dcard">
+    <div class="row" style="justify-content:space-between">
+      <h3>${esc(d.id)}</h3>
+      <button class="btn ghost sm" data-edit="${esc(d.id)}" type="button">✏️ 수정</button>
+    </div>
+    <div class="p">${esc(d.pastor)} 목사 ${d.phone ? `<span style="color:var(--mut);font-weight:400">· 사무실 연락처 ${esc(d.phone)}</span>` : ''} ${isChanged(d) ? '<span class="chip warn">수정됨</span>' : ''}</div>
+    <div class="d">${esc(d.desc)}</div>
+    ${apts.length ? `<div class="d" style="margin-top:6px"><b>아파트·마을</b> ${apts.map(a => esc(a.replace(/@(.+)$/, '($1)'))).join(', ')}</div>` : ''}
+  </div>`;
+}
+
+function editorHTML(d){
+  return `<div class="dcard" style="border-color:#c7d2fe;background:#fafbff">
+    <h3>${esc(d.id)} 수정</h3>
+    <div class="grid" style="margin-top:10px">
+      <div><label>담당 교역자 (이름만, '목사' 제외)</label><input id="e-pastor" value="${esc(d.pastor)}"></div>
+      <div><label>연락처</label><input id="e-phone" value="${esc(d.phone||'')}"></div>
+      <div class="full"><label>아파트·마을 (쉼표 또는 줄바꿈으로 구분)</label>
+        <textarea id="e-bld" rows="6">${esc((d.bld||[]).join(', '))}</textarea>
+        <div class="hint">2글자 이하 이름은 건물명과 정확히 같을 때만 매칭됩니다. 같은 이름이 여러 동에 있으면 "이름@법정동" 형식으로 적으세요. 예: 삼성쉐르빌@신봉동</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn sm" data-save="${esc(d.id)}" type="button">저장</button>
+      <button class="btn ghost sm" data-cancel="1" type="button">취소</button>
+    </div>
+  </div>`;
+}
+
+function renderMap(){
+  const q = $('mq').value.trim().toLowerCase();
+  const list = DISTRICTS.filter(d => !q || [d.id, d.pastor, d.desc, ...(d.dong||[]), ...(d.bld||[])].join(' ').toLowerCase().includes(q));
+  $('maplist').innerHTML = list.length
+    ? list.map(d => d.id === editingId ? editorHTML(d) : cardHTML(d)).join('')
+    : '<div class="empty">검색 결과가 없습니다</div>';
+  $('mdirty').style.display = dirty ? 'inline-block' : 'none';
+}
+
+function refreshAll(){
+  if(lastInput) showResult(findDistrict(lastInput));
+}
+
+function saveEdit(id){
+  const d = byId(id);
+  const pastor = $('e-pastor').value.trim().replace(/\s*목사$/, '');
+  if(!pastor){ toast('교역자 이름을 입력해 주세요'); return; }
+  const bld = $('e-bld').value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  d.pastor = pastor;
+  d.phone = $('e-phone').value.trim();
+  d.bld = [...new Set(bld)];
+  dirty = DISTRICTS.some(isChanged);
+  editingId = null;
+  renderMap();
+  refreshAll();
+  toast(`${d.id} 설정을 저장했습니다`);
+}
+
+function resetDefaults(){
+  if(!confirm('모든 지구의 교역자·연락처·아파트 수정을 기본값으로 되돌릴까요?')) return;
+  DISTRICTS.forEach(d => { const o = ORIGINAL[d.id]; d.pastor = o.pastor; d.phone = o.phone; d.bld = [...o.bld]; });
+  dirty = false; editingId = null;
+  refreshAll(); renderMap();
+  toast('기본값으로 되돌렸습니다');
+}
+
+function exportSettings(){
+  const data = {version:1, savedAt:new Date().toISOString(),
+    districts: DISTRICTS.map(d => ({id:d.id, pastor:d.pastor, phone:d.phone, bld:d.bld || []}))};
+  download(`지구설정_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data, null, 2), 'application/json');
+  dirty = false;
+  renderMap();
+  toast('설정을 백업했습니다');
+}
+
+function importSettings(file){
+  const fr = new FileReader();
+  fr.onload = () => {
+    try{
+      const data = JSON.parse(fr.result);
+      const arr = Array.isArray(data) ? data : data.districts;
+      if(!Array.isArray(arr)) throw new Error('bad');
+      let n = 0;
+      arr.forEach(x => {
+        const d = x && byId(x.id);
+        if(!d) return;
+        if(x.pastor) d.pastor = String(x.pastor).trim();
+        if(x.phone !== undefined) d.phone = String(x.phone).trim();
+        if(Array.isArray(x.bld)) d.bld = x.bld.map(s => String(s).trim()).filter(Boolean);
+        n++;
+      });
+      dirty = DISTRICTS.some(isChanged);
+      editingId = null;
+      refreshAll(); renderMap();
+      toast(`${n}개 지구 설정을 불러왔습니다`);
+    } catch(e){
+      alert('올바른 설정 파일이 아닙니다.');
+    }
+  };
+  fr.readAsText(file);
+}
+
+/* ==================== 6. 이벤트 ==================== */
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.tab));
+  if(t.dataset.tab === 'map') renderMap();
+}));
+
+$('mq').addEventListener('input', renderMap);
+$('maplist').addEventListener('click', e => {
+  const t = e.target;
+  if(t.dataset.edit){ editingId = t.dataset.edit; renderMap(); return; }
+  if(t.dataset.save){ saveEdit(t.dataset.save); return; }
+  if(t.hasAttribute('data-cancel')){ editingId = null; renderMap(); }
+});
+$('btn-set-save').addEventListener('click', exportSettings);
+$('btn-set-load').addEventListener('click', () => $('f-settings').click());
+$('f-settings').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if(f) importSettings(f);
+  e.target.value = '';
+});
+$('btn-set-reset').addEventListener('click', resetDefaults);
+
+window.addEventListener('beforeunload', e => {
+  if(dirty){ e.preventDefault(); e.returnValue = ''; }
+});
+
+loadPostcode().catch(() => {}); // 미리 불러두고, 실패하면 버튼을 누를 때 다시 시도
+$('q').focus();
+</script>
+</body>
+</html>
